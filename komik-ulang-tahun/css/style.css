@@ -1,0 +1,1128 @@
+/* =========================================================
+   KOMIK ULANG TAHUN — mobile-first (iPhone & Android)
+   ========================================================= */
+
+:root {
+  --ink: #141414;
+  --paper: #ffffff;
+  --yellow: #FFD500;
+  --yellow-soft: #FFE95A;
+  --orange: #FF9A00;
+  --purple: #7C4DFF;
+  --pink: #FF2D55;
+  --blue: #1E9BE6;
+
+  --font-display: 'Bangers', 'Impact', 'Arial Black', cursive;
+  --font-body: 'Comic Neue', 'Comic Sans MS', 'Chalkboard SE', system-ui, sans-serif;
+
+  --border: 3px solid var(--ink);
+  --border-thick: 4px solid var(--ink);
+  --shadow: 4px 4px 0 var(--ink);
+  --radius: 12px;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  background: var(--ink);
+}
+
+body {
+  background: var(--ink);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;               /* >=16px: iOS tidak auto-zoom */
+  line-height: 1.5;
+  overflow: hidden;              /* scroll terjadi di dalam .stage */
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+img { display: block; max-width: 100%; }
+[hidden] { display: none !important; }
+
+/* ---------- KERANGKA APP ---------- */
+.app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  height: 100vh;                 /* fallback */
+  height: 100dvh;                /* tinggi layar asli (tanpa bug address bar iOS) */
+  margin: 0 auto;
+  background: var(--ink);
+  overflow: hidden;
+}
+
+/* Di laptop/desktop: tampil seperti HP di tengah layar */
+@media (min-width: 560px) and (min-height: 700px) {
+  body { display: grid; place-items: center; background: #0b0b0b; }
+  .app {
+    height: min(100dvh - 32px, 880px);
+    border: 4px solid var(--yellow);
+    border-radius: 28px;
+    box-shadow: 0 0 0 6px #000, 0 24px 60px rgba(0, 0, 0, .6);
+  }
+}
+
+/* ---------- TOPBAR ---------- */
+.topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: max(10px, var(--safe-top)) max(14px, var(--safe-right)) 10px max(14px, var(--safe-left));
+  background: var(--ink);
+  color: var(--yellow);
+  font-family: var(--font-display);
+  font-size: clamp(14px, 4.4vw, 18px);
+  letter-spacing: 1px;
+  border-bottom: 3px solid var(--yellow);
+  z-index: 5;
+}
+.topbar-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.chapter-top { color: #fff; font-family: var(--font-body); font-weight: 700; font-size: 12px; letter-spacing: 0; }
+
+.btn-music {
+  width: 36px; height: 36px;
+  display: grid; place-items: center;
+  font-size: 18px; line-height: 1;
+  background: var(--yellow);
+  border: 2px solid var(--yellow);
+  border-radius: 50%;
+}
+.btn-music.playing { animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 213, 0, .6); } 50% { box-shadow: 0 0 0 7px rgba(255, 213, 0, 0); } }
+
+/* ---------- AREA HALAMAN ---------- */
+.stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.halaman {
+  display: none;
+  flex: 1 0 auto;
+  width: 100%;
+  padding: 24px max(16px, var(--safe-left)) 28px max(16px, var(--safe-right));
+  position: relative;
+  overflow: hidden;
+}
+.halaman.active { display: flex; flex-direction: column; animation: pageIn .45s ease both; }
+@keyframes pageIn { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+
+/* Pola halftone di atas background tiap halaman */
+.halaman::after {
+  content: "";
+  position: absolute; inset: 0;
+  background-image: radial-gradient(rgba(0, 0, 0, .14) 1.5px, transparent 1.5px);
+  background-size: 14px 14px;
+  pointer-events: none;
+  z-index: 0;
+}
+.halaman > * { position: relative; z-index: 1; }
+
+.section-title {
+  font-family: var(--font-display);
+  font-size: clamp(2.2rem, 11vw, 3rem);
+  font-weight: 400;
+  letter-spacing: 2px;
+  line-height: 1;
+  text-align: center;
+  color: var(--ink);
+  text-shadow: 3px 3px 0 var(--paper);
+}
+.section-sub { text-align: center; margin: 8px 0 20px; font-weight: 700; font-size: 15px; }
+
+/* ---------- 1. COVER ---------- */
+.cover {
+  background: repeating-conic-gradient(var(--yellow) 0% 6%, var(--orange) 6% 12%);
+  text-align: center;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+}
+
+.chapter-box {
+  background: var(--ink); color: var(--yellow);
+  font-family: var(--font-display);
+  font-size: clamp(14px, 4.4vw, 18px);
+  letter-spacing: 1.5px;
+  padding: 8px 16px;
+  border: var(--border);
+}
+
+.title-box {
+  width: 100%; max-width: 380px;
+  background: var(--paper);
+  border: var(--border-thick);
+  border-radius: var(--radius);
+  box-shadow: 5px 5px 0 var(--ink);
+  padding: 18px 12px 16px;
+}
+.title-box h1 { font-family: var(--font-display); font-weight: 400; line-height: .92; letter-spacing: 1px; }
+.t-black, .t-purple { display: block; }
+.t-black  { color: var(--ink);    font-size: clamp(2rem, 10vw, 2.6rem); }
+.t-purple { color: var(--purple); font-size: clamp(2.7rem, 14vw, 3.6rem); }
+
+.name-box {
+  position: relative;
+  width: 100%; max-width: 360px;
+  background: var(--paper);
+  border: var(--border); box-shadow: 5px 5px 0 var(--ink);
+  padding: 14px 12px 16px;
+  margin-bottom: 8px;
+}
+.name-box::after, .name-box::before { content: ""; position: absolute; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-style: solid; border-color: transparent; }
+.name-box::after  { bottom: -14px; border-width: 14px 12px 0; border-top-color: var(--ink); }
+.name-box::before { bottom: -8px;  border-width: 10px 8px 0;  border-top-color: var(--paper); z-index: 2; }
+.name-label { color: var(--purple); font-size: 12px; letter-spacing: 2px; font-weight: 700; line-height: 1.3; }
+.name-value { font-family: var(--font-display); font-size: clamp(1.9rem, 9vw, 2.3rem); letter-spacing: 1px; margin-top: 4px; overflow-wrap: anywhere; line-height: 1.1; }
+
+.cake-wrap { text-align: center; }
+
+.cake-circle {
+  position: relative;
+  width: clamp(150px, 50vw, 200px); aspect-ratio: 1;
+  margin: 0 auto 14px;
+  display: grid; place-items: center;
+  background: #FFF8E1;
+  border: var(--border-thick); border-radius: 50%;
+  box-shadow: 0 5px 0 var(--ink);
+  overflow: hidden;
+}
+.cake-emoji { font-size: clamp(80px, 26vw, 110px); line-height: 1; }
+.cake-circle img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
+.cake-circle img.loaded { opacity: 1; }
+
+.cake-title { font-family: var(--font-display); font-size: clamp(1.6rem, 8vw, 2rem); letter-spacing: 1px; color: var(--ink); text-shadow: 2px 2px 0 var(--paper); line-height: 1.1; }
+.cake-sub { font-size: 16px; font-weight: 700; margin-top: 2px; }
+
+/* ---------- 2. GALERI ---------- */
+.galeri { background: repeating-conic-gradient(#6EC6FF 0% 6%, #3AA0FF 6% 12%); }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 14px; }
+
+.panel {
+  background: var(--paper);
+  border: var(--border-thick); border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  transition: transform .25s ease, box-shadow .25s ease;
+}
+.panel:nth-child(odd)  { transform: rotate(-1.2deg); }
+.panel:nth-child(even) { transform: rotate(1.2deg); margin-top: 10px; }
+
+.frame { position: relative; aspect-ratio: 1; background: #F3F3F3; }
+.frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
+.frame img.loaded { opacity: 1; cursor: zoom-in; }
+.frame.has-photo .ph { display: none; }
+.ph {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 8px;
+  font-family: var(--font-display); font-size: 20px; letter-spacing: 1px; line-height: 1.2;
+  background: repeating-linear-gradient(45deg, #F3F3F3 0 10px, #EAEAEA 10px 20px);
+}
+.ph small { margin-top: 4px; font-family: var(--font-body); font-size: 11px; font-weight: 700; opacity: .6; letter-spacing: 0; }
+.panel figcaption { padding: 10px 8px; text-align: center; font-weight: 700; font-size: 14px; line-height: 1.3; border-top: var(--border); }
+
+/* ---------- 3. SURAT ---------- */
+.surat { background: repeating-conic-gradient(#FFD1E8 0% 6%, #FFA8CE 6% 12%); }
+.bubbles { display: flex; flex-direction: column; gap: 26px; margin-top: 22px; }
+.bubble {
+  position: relative;
+  width: 88%;
+  background: var(--paper);
+  border: var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 16px 18px;
+  font-size: 16px; line-height: 1.65;
+  animation: fromLeft .6s cubic-bezier(.2, .9, .3, 1.2) both;
+}
+.bubble p + p { margin-top: 8px; }
+.bubble:nth-child(1) { animation-delay: .1s; }
+.bubble:nth-child(2) { animation-delay: .4s; }
+.bubble:nth-child(3) { animation-delay: .7s; }
+.bubble::after, .bubble::before { content: ""; position: absolute; width: 0; height: 0; border-style: solid; border-color: transparent; }
+.bubble::after  { bottom: -14px; border-width: 14px 10px 0; border-top-color: var(--ink); }
+.bubble::before { bottom: -8px;  border-width: 10px 7px 0;  border-top-color: var(--paper); z-index: 2; }
+.bubble-left  { align-self: flex-start; }
+.bubble-right { align-self: flex-end; animation-name: fromRight; }
+.bubble-left::after  { left: 22px; }  .bubble-left::before  { left: 25px; }
+.bubble-right::after { right: 22px; } .bubble-right::before { right: 25px; }
+@keyframes fromLeft  { from { transform: translateX(-60px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fromRight { from { transform: translateX(60px);  opacity: 0; } to { transform: none; opacity: 1; } }
+.dots { margin-top: 28px; text-align: center; letter-spacing: 8px; font-size: 20px; opacity: .6; }
+
+/* ---------- 4. PENUTUP ---------- */
+.penutup {
+  background: repeating-conic-gradient(#FF6B6B 0% 6%, #E63946 6% 12%);
+  text-align: center;
+  justify-content: center;
+}
+.penutup-box {
+  background: var(--paper);
+  border: var(--border-thick); border-radius: var(--radius);
+  box-shadow: 5px 5px 0 var(--ink);
+  padding: 24px 16px 22px;
+  animation: popIn .7s .1s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+.big-heart { font-size: 52px; color: var(--pink); line-height: 1; animation: heartbeat 1.2s ease-in-out infinite; }
+.penutup-box h2 { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.6rem, 8vw, 2rem); letter-spacing: 2px; margin: 8px 0 2px; }
+.penutup-title { font-family: var(--font-display); font-size: clamp(1.7rem, 9vw, 2.2rem); color: var(--pink); letter-spacing: 1px; line-height: 1.1; margin-bottom: 12px; }
+.penutup-box p { line-height: 1.6; margin: 6px 0; }
+.penutup-box .btn { margin-top: 16px; }
+footer { color: var(--paper); font-size: 12px; margin-top: 20px; text-align: center; opacity: .9; }
+@keyframes heartbeat { 0%, 100% { transform: scale(1); } 25% { transform: scale(1.25); } 45% { transform: scale(1.05); } 65% { transform: scale(1.2); } }
+
+/* ---------- TOMBOL ---------- */
+.btn {
+  font-family: var(--font-display);
+  letter-spacing: 1px;
+  border: var(--border); border-radius: 10px;
+  min-height: 44px;                 /* target sentuh minimal Apple/Google */
+  padding: 10px 16px;
+  user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: transform .1s ease, box-shadow .1s ease;
+}
+.btn:active { transform: translate(2px, 2px); }
+.btn-big   { background: var(--ink); color: var(--yellow); font-size: clamp(18px, 5.6vw, 22px); padding: 14px 20px; white-space: nowrap; box-shadow: 4px 4px 0 var(--yellow); border-color: var(--ink); }
+.btn-small { background: var(--yellow); color: var(--ink); font-size: 18px; box-shadow: 3px 3px 0 var(--ink); }
+.btn-nav   { background: var(--yellow); color: var(--ink); font-size: 15px; min-width: 104px; border: 0; white-space: nowrap; }
+.btn:disabled { opacity: .35; cursor: not-allowed; }
+.btn:focus-visible, .btn-music:focus-visible, .dots-nav button:focus-visible { outline: 3px solid var(--paper); outline-offset: 2px; }
+
+/* ---------- NAV BAWAH ---------- */
+.nav {
+  flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px max(12px, var(--safe-right)) max(10px, var(--safe-bottom)) max(12px, var(--safe-left));
+  background: var(--ink);
+  border-top: 3px solid var(--yellow);
+  z-index: 5;
+}
+.dots-nav { display: flex; align-items: center; }
+.dots-nav button { position: relative; width: 24px; height: 36px; }  /* area sentuh luas, titik kecil */
+.dots-nav button::after {
+  content: ""; position: absolute; left: 50%; top: 50%;
+  width: 12px; height: 12px; margin: -6px 0 0 -6px;
+  border-radius: 50%; background: #555;
+  transition: transform .2s, background .2s;
+}
+.dots-nav button.on::after { background: var(--yellow); transform: scale(1.3); }
+
+/* ---------- SPLASH ---------- */
+.splash {
+  position: absolute; inset: 0; z-index: 200;
+  display: grid; grid-template-columns: minmax(0, 1fr); place-items: center;
+  padding: max(20px, var(--safe-top)) 20px max(20px, var(--safe-bottom));
+  background: repeating-conic-gradient(var(--yellow) 0% 6%, var(--orange) 6% 12%);
+  transition: opacity .5s ease, visibility .5s;
+}
+.splash::after { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(0, 0, 0, .16) 1.5px, transparent 1.5px); background-size: 14px 14px; pointer-events: none; }
+.splash.gone { opacity: 0; visibility: hidden; pointer-events: none; }
+.splash-card {
+  position: relative; z-index: 1;
+  width: 100%; max-width: 340px; text-align: center;
+  background: var(--paper);
+  border: var(--border-thick); border-radius: 16px;
+  box-shadow: 6px 6px 0 var(--ink);
+  padding: 24px 18px 26px;
+  animation: popIn .7s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+.splash-kicker { font-family: var(--font-display); color: var(--purple); letter-spacing: 1px; font-size: clamp(13px, 4vw, 16px); white-space: nowrap; }
+.splash-emoji { font-size: 80px; line-height: 1.1; margin: 6px 0; animation: bob 1.6s ease-in-out infinite; }
+.splash-title { font-family: var(--font-display); font-weight: 400; font-size: clamp(2.2rem, 12vw, 2.9rem); line-height: 1; letter-spacing: 2px; color: var(--pink); text-shadow: 2px 2px 0 var(--ink); }
+.splash-hint { margin: 10px 0 18px; font-weight: 700; font-size: 15px; }
+@keyframes bob { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-8px) rotate(4deg); } }
+@keyframes popIn { 0% { transform: scale(.6) rotate(-4deg); opacity: 0; } 60% { transform: scale(1.06) rotate(1deg); opacity: 1; } 100% { transform: none; opacity: 1; } }
+
+.title-box { animation: popIn .7s cubic-bezier(.2, 1.6, .4, 1) both; }
+.chapter-box { animation: popIn .5s .15s cubic-bezier(.2, 1.6, .4, 1) both; }
+
+/* ---------- LIGHTBOX & CONFETTI ---------- */
+.lightbox { position: absolute; inset: 0; z-index: 180; display: grid; place-items: center; padding: 20px; background: rgba(0, 0, 0, .9); }
+.lightbox img { max-width: 100%; max-height: 100%; border: var(--border-thick); border-radius: var(--radius); object-fit: contain; background: #000; }
+.lightbox-close {
+  position: absolute; top: max(14px, var(--safe-top)); right: 14px;
+  width: 44px; height: 44px; border-radius: 50%;
+  background: var(--yellow); color: var(--ink);
+  font-size: 20px; font-weight: 700; border: var(--border);
+}
+.confetti { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 150; pointer-events: none; }
+
+/* ---------- HOVER HANYA UNTUK MOUSE (hindari "hover nyangkut" di HP) ---------- */
+@media (hover: hover) {
+  .panel:hover { transform: scale(1.04) rotate(0); box-shadow: 6px 6px 0 var(--ink); }
+  .btn-big:hover, .btn-small:hover { filter: brightness(1.1); }
+}
+
+/* ---------- LAYAR KECIL / LANDSCAPE ---------- */
+@media (max-width: 360px) {
+  .grid { gap: 12px 10px; }
+  .btn-nav { min-width: 0; font-size: 13px; padding: 10px 9px; }
+  .dots-nav button { width: 20px; }
+  .chapter-top { display: none; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .cake-circle { width: 120px; }
+  .splash-emoji { font-size: 48px; }
+  .splash-title { font-size: 34px; }
+  .splash-card { padding: 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* Emoji kue disembunyikan kalau foto kue sudah ada */
+.cake-circle.has-photo .cake-emoji { display: none; }
+
+
+/* ==========================================
+
+/* =========================================================
+   BIRTHDAY CAKE — STRAWBERRY LAYER CAKE
+   Replaces the previous duplicate cake CSS blocks.
+   ========================================================= */
+
+.birthday-cake.cake-build {
+  width: 300px;
+  height: 285px;
+  position: relative;
+  display: block;
+  margin: 12px auto 0;
+  animation: none;
+}
+
+.cake-build .cake-stack {
+  position: absolute;
+  width: 270px;
+  height: 220px;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+}
+
+/* Piring */
+.cake-build .cake-plate {
+  position: absolute;
+  width: 230px;
+  height: 18px;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: linear-gradient(to bottom, #fff, #eee0df 65%, #d8c5c3);
+  box-shadow: 0 6px 12px rgba(70, 30, 40, .15);
+}
+
+/* Lapisan sponge */
+.cake-build .cake-piece {
+  position: absolute;
+  left: 50%;
+  height: 43px;
+  opacity: 0;
+  transform: translateX(-50%);
+  border-radius: 20px 20px 17px 17px;
+
+  background:
+    radial-gradient(ellipse at 25% 30%, rgba(255,255,255,.28), transparent 35%),
+    linear-gradient(
+      to bottom,
+      #ffd5ad 0%,
+      #f8bd91 35%,
+      #edaa7c 75%,
+      #d68a61 100%
+    );
+
+  box-shadow:
+    inset 0 5px 8px rgba(255,255,255,.3),
+    inset 0 -5px 8px rgba(150,75,45,.13),
+    0 3px 5px rgba(100,45,25,.08);
+}
+
+.cake-build .piece-bottom {
+  width: 220px;
+  bottom: 18px;
+}
+
+.cake-build .piece-middle {
+  width: 204px;
+  bottom: 55px;
+}
+
+.cake-build .piece-top {
+  width: 188px;
+  bottom: 92px;
+}
+
+.cake-build .cake-piece::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 7px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(255, 238, 215, .65);
+}
+
+/* Krim bagian atas */
+.cake-build .cake-cream {
+  position: absolute;
+  width: 194px;
+  height: 32px;
+  left: 50%;
+  bottom: 124px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+
+  background: linear-gradient(
+    to bottom,
+    #fffafa 0%,
+    #ffe6ed 45%,
+    #f8c2d2 100%
+  );
+
+  box-shadow:
+    inset 0 -5px 8px rgba(220,130,150,.16),
+    0 3px 6px rgba(150,70,90,.10);
+
+  opacity: 0;
+  z-index: 4;
+}
+
+/* Lelehan krim */
+.cake-build .cream-drip {
+  position: absolute;
+  top: 15px;
+  width: 18px;
+  height: 22px;
+  background: linear-gradient(to right, #f5b4c7, #ffc8d6);
+  border-radius: 0 0 13px 13px;
+}
+
+.cake-build .drip-one { left: 25px; height: 24px; }
+.cake-build .drip-two { left: 62px; height: 30px; }
+.cake-build .drip-three { left: 105px; height: 25px; }
+.cake-build .drip-four { right: 25px; height: 29px; }
+.cake-build .drip-five { right: 65px; height: 20px; }
+
+/* Stroberi dan whipped cream di atas kue */
+.cake-build .cake-decorations {
+  position: absolute;
+  width: 190px;
+  height: 35px;
+  left: 50%;
+  bottom: 105px;
+  transform: translateX(-50%);
+  opacity: 0;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+}
+
+.cake-build .strawberry {
+  position: relative;
+  display: block;
+  width: 17px;
+  height: 21px;
+  border-radius: 55% 55% 60% 60%;
+  background: linear-gradient(135deg, #ff7189, #d91f4c);
+  box-shadow: inset -3px -2px 3px rgba(120,30,40,.22);
+  clip-path: polygon(0 0, 100% 0, 85% 75%, 50% 100%, 15% 75%);
+}
+
+.cake-build .strawberry::before {
+  content: "";
+  position: absolute;
+  width: 12px;
+  height: 7px;
+  top: -3px;
+  left: 2px;
+  background: #69a85b;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.cake-build .strawberry-one { transform: rotate(-12deg); }
+.cake-build .strawberry-two { transform: translateY(-3px) rotate(8deg); }
+.cake-build .strawberry-three { transform: rotate(13deg); }
+
+.cake-build .cream-blob {
+  display: block;
+  width: 22px;
+  height: 15px;
+  border-radius: 50%;
+  background: linear-gradient(to bottom, #fff, #ffe9ed);
+  box-shadow: 0 2px 3px rgba(120,50,60,.12);
+}
+
+/* Lilin */
+.cake-build .cake-candles {
+  position: absolute;
+  left: 50%;
+  bottom: 140px;
+  width: 150px;
+  height: 55px;
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-end;
+  z-index: 8;
+}
+
+.cake-build .new-candle {
+  position: relative;
+  width: 13px;
+  height: 48px;
+  opacity: 0;
+  transform: translateY(-130px);
+}
+
+.cake-build .new-stick {
+  position: absolute;
+  bottom: 0;
+  left: 2px;
+  width: 10px;
+  height: 35px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(45deg, #ff8fab 0 4px, #fff 4px 8px);
+  box-shadow: inset 2px 0 3px rgba(255,255,255,.5);
+}
+
+.cake-build .new-stick.yellow {
+  background: repeating-linear-gradient(45deg, #ffd36b 0 4px, #fff8e7 4px 8px);
+}
+
+.cake-build .new-stick.blue {
+  background: repeating-linear-gradient(45deg, #80caff 0 4px, #effaff 4px 8px);
+}
+
+.cake-build .new-wick {
+  position: absolute;
+  bottom: 34px;
+  left: 6px;
+  width: 2px;
+  height: 7px;
+  background: #51403c;
+}
+
+.cake-build .new-flame {
+  position: absolute;
+  bottom: 40px;
+  left: 1px;
+  width: 12px;
+  height: 19px;
+  border-radius: 50% 50% 45% 45%;
+  background: radial-gradient(
+    ellipse at center bottom,
+    #fff 0 15%,
+    #ffe45c 45%,
+    #ff9b36 80%
+  );
+  filter: drop-shadow(0 0 5px #ffb347);
+  opacity: 0;
+  transform-origin: center bottom;
+}
+
+/* Urutan animasi: lapisan, krim, dekorasi, lilin, api */
+.cake-build.build-start .piece-bottom {
+  animation: layerDrop .8s ease-out .3s both;
+}
+
+.cake-build.build-start .piece-middle {
+  animation: layerDrop .8s ease-out 1.3s both;
+}
+
+.cake-build.build-start .piece-top {
+  animation: layerDrop .8s ease-out 2.3s both;
+}
+
+.cake-build.build-start .cake-cream {
+  animation: creamDrop .8s ease-out 3.3s both;
+}
+
+.cake-build.build-start .cake-decorations {
+  animation: decorationReveal .6s ease-out 3.9s both;
+}
+
+.cake-build.build-start .new-candle:nth-child(1) {
+  animation: candleDrop .6s ease-out 4.2s both;
+}
+
+.cake-build.build-start .new-candle:nth-child(2) {
+  animation: candleDrop .6s ease-out 4.4s both;
+}
+
+.cake-build.build-start .new-candle:nth-child(3) {
+  animation: candleDrop .6s ease-out 4.6s both;
+}
+
+.cake-build.build-start .new-candle:nth-child(4) {
+  animation: candleDrop .6s ease-out 4.8s both;
+}
+
+.cake-build.build-start .new-candle:nth-child(5) {
+  animation: candleDrop .6s ease-out 5s both;
+}
+
+.cake-build.build-start .new-flame {
+  animation:
+    flameAppear .4s ease-out 5.7s both,
+    flameFlickerNew .6s ease-in-out 6.1s infinite alternate;
+}
+
+/* Teks instruksi */
+.cake-instruction {
+  text-align: center;
+  margin: 5px 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--pink);
+  opacity: 0;
+  animation: none;
+}
+
+.birthday-cake.build-start + .cake-instruction {
+  animation:
+    instructionReveal .6s ease 5.6s forwards,
+    instructionPulse 1.5s ease-in-out 6.2s infinite;
+}
+
+/* Keyframes */
+@keyframes layerDrop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -170px) rotate(-5deg);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, 8px) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) rotate(0);
+  }
+}
+
+@keyframes creamDrop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -150px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@keyframes decorationReveal {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -12px) scale(.7);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes candleDrop {
+  0% {
+    opacity: 0;
+    transform: translateY(-130px);
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes flameAppear {
+  from {
+    opacity: 0;
+    transform: scale(.2);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes flameFlickerNew {
+  from { transform: rotate(-7deg) scale(.95); }
+  to { transform: rotate(7deg) scale(1.08); }
+}
+
+@keyframes instructionReveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes instructionPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: .6;
+    transform: scale(1.04);
+  }
+}
+
+/* Ukuran layar kecil */
+@media (max-width: 360px) {
+  .birthday-cake.cake-build {
+    transform: scale(.85);
+    transform-origin: top center;
+    margin-top: 8px;
+    margin-bottom: -35px;
+  }
+}
+
+
+/* =================================
+   REALISTIC BIRTHDAY CAKE
+================================= */
+
+.birthday-cake {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 15px auto 0;
+  overflow: visible;
+}
+
+.cake-stage {
+  position: relative;
+  width: min(340px, 90vw);
+  height: 255px;
+  margin: 0 auto;
+}
+
+/* Semua gambar */
+.cake-part {
+  position: absolute;
+  display: block;
+  object-fit: contain;
+  height: auto;
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 5px 5px rgba(100, 40, 40, 0.10));
+}
+
+/* Piring */
+.cake-plate {
+  width: 100%;
+  left: 0;
+  bottom: 0;
+  z-index: 1;
+}
+
+/* Lapisan bawah */
+.cake-bottom {
+  width: 88%;
+  left: 6%;
+  bottom: 15px;
+  z-index: 2;
+}
+
+/* Krim tengah */
+.cake-filling {
+  width: 78%;
+  left: 11%;
+  bottom: 48px;
+  z-index: 3;
+}
+
+/* Lapisan tengah */
+.cake-middle {
+  width: 84%;
+  left: 8%;
+  bottom: 55px;
+  z-index: 4;
+}
+
+/* Lapisan atas */
+.cake-top {
+  width: 73%;
+  left: 13.5%;
+  bottom: 100px;
+  z-index: 5;
+}
+
+/* Hiasan krim */
+.cake-decor {
+  width: 75%;
+  left: 12.5%;
+  bottom: 125px;
+  z-index: 6;
+}
+
+/* Lelehan pink */
+.cake-drip {
+  width: 76%;
+  left: 12%;
+  bottom: 119px;
+  z-index: 7;
+}
+
+/* Stroberi */
+.cake-strawberries {
+  width: 56%;
+  left: 22%;
+  bottom: 140px;
+  z-index: 8;
+}
+
+/* Lilin */
+.cake-candles {
+  width: 65%;
+  left: 17.5%;
+  bottom: 137px;
+  z-index: 9;
+}
+
+/* Api lilin */
+.candle-flames {
+  position: absolute;
+  width: 59%;
+  left: 20.5%;
+  bottom: 208px;
+  display: flex;
+  justify-content: space-around;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.candle-flames span {
+  width: 9px;
+  height: 15px;
+  border-radius: 50% 50% 50% 50%;
+  background: radial-gradient(
+    circle at 50% 65%,
+    #fff7a8 0 20%,
+    #ffb52e 45%,
+    #ff7133 75%
+  );
+  box-shadow: 0 0 12px #ffb52e;
+  animation: flameFlicker 0.7s infinite alternate;
+}
+
+@keyframes flameFlicker {
+  from {
+    transform: scale(1) rotate(-4deg);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.15) rotate(4deg);
+    opacity: 1;
+  }
+}
+
+/* =================================
+   ANIMASI PENYUSUNAN
+================================= */
+
+.birthday-cake.build-start .cake-part {
+  animation: cakeAppear 0.7s ease-out forwards;
+}
+
+.birthday-cake.build-start .cake-plate {
+  animation-delay: 0.1s;
+}
+
+.birthday-cake.build-start .cake-bottom {
+  animation-delay: 0.4s;
+}
+
+.birthday-cake.build-start .cake-filling {
+  animation-delay: 0.8s;
+}
+
+.birthday-cake.build-start .cake-middle {
+  animation-delay: 1.1s;
+}
+
+.birthday-cake.build-start .cake-top {
+  animation-delay: 1.5s;
+}
+
+.birthday-cake.build-start .cake-decor {
+  animation-delay: 1.9s;
+}
+
+.birthday-cake.build-start .cake-drip {
+  animation-delay: 2.2s;
+}
+
+.birthday-cake.build-start .cake-strawberries {
+  animation-delay: 2.5s;
+}
+
+.birthday-cake.build-start .cake-candles {
+  animation-delay: 2.8s;
+}
+
+@keyframes cakeAppear {
+  from {
+    opacity: 0;
+    transform: translateY(-35px) scale(0.92);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Tombol tiup */
+.cake-blow-button {
+  display: block;
+  margin: 12px auto;
+  border: none;
+  background: transparent;
+  color: #ff4e85;
+  font-size: 15px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.cake-blow-button:hover {
+  transform: scale(1.06);
+}
+
+/* Api padam */
+.candle-flames.blown span {
+  animation: blowOut 0.4s forwards;
+}
+
+@keyframes blowOut {
+  to {
+    opacity: 0;
+    transform: translateY(-12px) scale(0);
+  }
+}
+
+/* Responsif HP */
+@media (max-width: 480px) {
+  .cake-stage {
+    width: min(320px, 88vw);
+    height: 235px;
+  }
+
+  .candle-flames {
+    bottom: 192px;
+  }
+}
+
+
+
+/* =========================================================
+   KUE UTUH — override seluruh CSS kue berlapis yang lama
+   ========================================================= */
+.birthday-cake.cake-build {
+  width: min(280px, 78vw) !important;
+  height: 270px !important;
+  min-height: 0 !important;
+  margin: 12px auto 8px !important;
+  padding: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  position: relative !important;
+  overflow: visible !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.birthday-cake .cake-photo-wrap {
+  width: 100% !important;
+  height: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  position: relative !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.birthday-cake .cake-single {
+  display: block !important;
+  position: relative !important;
+  inset: auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: contain !important;
+  object-position: center !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  transform: none !important;
+  animation: none !important;
+  filter: drop-shadow(0 4px 5px rgba(80, 35, 35, .10));
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* Matikan sisa elemen dan efek kue berlapis */
+.birthday-cake .cake-piece,
+.birthday-cake .cake-cream,
+.birthday-cake .cake-candles,
+.birthday-cake .cake-sparkles,
+.birthday-cake .candle-flames,
+.birthday-cake .cake-stack,
+.birthday-cake .cake-plate,
+.birthday-cake .cake-decorations,
+.birthday-cake .new-candle {
+  display: none !important;
+}
+
+@media (max-width: 480px) {
+  .birthday-cake.cake-build {
+    width: min(260px, 76vw) !important;
+    height: 250px !important;
+    margin-top: 8px !important;
+  }
+}
